@@ -1,9 +1,7 @@
 package main;
 
-
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 
@@ -12,11 +10,11 @@ import model.Despesa;
 import model.Receita;
 import model.Transacao;
 import util.Validador;
+import dao.TransacaoDAO; // Importação do nosso DAO
 
 public class FinTrackMain {
 
-    // Lista polimórfica que armazena tanto Receitas quanto Despesas
-    private static List<Transacao> transacoes = new ArrayList<>();
+    private static TransacaoDAO dao = new TransacaoDAO();
     private static Scanner scanner = new Scanner(System.in);
 
     public static void main(String[] args) {
@@ -37,7 +35,7 @@ public class FinTrackMain {
         System.out.println("2. Adicionar Despesa");
         System.out.println("3. Listar todas as Transações");
         System.out.println("4. Exibir Saldo Atual");
-        System.out.println("5. Remover Transação (por índice)");
+        System.out.println("5. Remover Transação (por ID do banco)");
         System.out.println("0. Sair");
         System.out.print("Escolha uma opção: ");
     }
@@ -70,7 +68,6 @@ public class FinTrackMain {
                 removerTransacao();
                 break;
             case 0:
-                // Sair
                 break;
             default:
                 System.out.println("Opção inválida. Tente novamente.");
@@ -83,12 +80,11 @@ public class FinTrackMain {
         String descricao = scanner.nextLine();
 
         double valor = Validador.valorPositivo(scanner, "Valor (R$): ");
-
         LocalDate data = lerData();
 
         Receita receita = new Receita(descricao, valor, data);
-        transacoes.add(receita);
-        System.out.println("Receita adicionada com sucesso!");
+        
+        dao.salvar(receita);
     }
 
     private static void adicionarDespesa() {
@@ -98,11 +94,10 @@ public class FinTrackMain {
 
         double valor = Validador.valorPositivo(scanner, "Valor (R$): ");
 
-        // --- Exceção: Verificar saldo antes de adicionar ---
+        // O cálculo do saldo agora busca os valores direto do banco de dados
         double saldoAtual = calcularSaldo();
         if (valor > saldoAtual) {
             try {
-                // Lançando a exceção personalizada
                 throw new SaldoInsuficiente("Saldo insuficiente! Saldo atual: R$ " + String.format("%.2f", saldoAtual) + ", Despesa: R$ " + String.format("%.2f", valor));
             } catch (SaldoInsuficiente e) {
                 System.out.println("Erro: " + e.getMessage());
@@ -110,7 +105,7 @@ public class FinTrackMain {
                 String resposta = scanner.nextLine();
                 if (!resposta.equalsIgnoreCase("s")) {
                     System.out.println("Operação cancelada.");
-                    return; // Sai do método sem adicionar a despesa
+                    return; 
                 }
             }
         }
@@ -118,12 +113,12 @@ public class FinTrackMain {
         LocalDate data = lerData();
 
         Despesa despesa = new Despesa(descricao, valor, data);
-        transacoes.add(despesa);
-        System.out.println("Despesa adicionada com sucesso!");
+        
+        dao.salvar(despesa);
     }
 
     private static LocalDate lerData() {
-        LocalDate data = LocalDate.now(); // Padrão é a data de hoje
+        LocalDate data = LocalDate.now(); 
         System.out.print("Data (AAAA-MM-DD) ou pressione Enter para hoje: ");
         String dataStr = scanner.nextLine();
         if (!dataStr.trim().isEmpty()) {
@@ -137,12 +132,15 @@ public class FinTrackMain {
     }
 
     private static void listarTransacoes() {
-        System.out.println("\n--- Lista de Transações ---");
-        if (transacoes.isEmpty()) {
-            System.out.println("Nenhuma transação cadastrada.");
+        System.out.println("\n--- Lista de Transações (Banco de Dados) ---");
+        // BUSCA A LISTA DO BANCO DE DADOS EM VEZ DA MEMÓRIA RAM
+        List<Transacao> transacoesBanco = dao.listarTodos();
+        
+        if (transacoesBanco.isEmpty()) {
+            System.out.println("Nenhuma transação cadastrada no banco.");
         } else {
-            for (int i = 0; i < transacoes.size(); i++) {
-                System.out.println(i + " - " + transacoes.get(i));
+            for (Transacao t : transacoesBanco) {
+                System.out.println(t); // Vai usar o toString com ID que configuramos
             }
         }
     }
@@ -157,7 +155,9 @@ public class FinTrackMain {
         double totalReceitas = 0.0;
         double totalDespesas = 0.0;
 
-        for (Transacao t : transacoes) {
+        // BUSCA AS TRANSAÇÕES DO BANCO PARA CALCULAR O SALDO REAL
+        List<Transacao> transacoesBanco = dao.listarTodos();
+        for (Transacao t : transacoesBanco) {
             if (t instanceof Receita) {
                 totalReceitas += t.getValor();
             } else if (t instanceof Despesa) {
@@ -169,23 +169,21 @@ public class FinTrackMain {
 
     private static void removerTransacao() {
         listarTransacoes();
-        if (transacoes.isEmpty()) {
+        
+        List<Transacao> transacoesBanco = dao.listarTodos();
+        if (transacoesBanco.isEmpty()) {
             return;
         }
 
-        System.out.print("Digite o índice da transação a remover: ");
+        System.out.print("Digite o ID da transação que deseja remover do banco: ");
         try {
-            int indice = Integer.parseInt(scanner.nextLine());
-            if (indice >= 0 && indice < transacoes.size()) {
-                Transacao removida = transacoes.remove(indice);
-                System.out.println("Transação removida: " + removida.getDescricao());
-            } else {
-                System.out.println("Índice inválido.");
-            }
+            int id = Integer.parseInt(scanner.nextLine());
+            
+            // CHAMA O DAO PARA DELETAR PELO ID NO MYSQL
+            dao.deletar(id);
+            
         } catch (NumberFormatException e) {
-            System.out.println("Erro: Digite um número válido.");
-        } catch (IndexOutOfBoundsException e) {
-            System.out.println("Erro: Índice fora dos limites da lista.");
+            System.out.println("Erro: Digite um número de ID válido.");
         }
     }
 }

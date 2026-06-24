@@ -5,7 +5,6 @@ import java.util.Scanner;
 
 public class Validador {
     
-    // NOME ALTERADO PARA valorPositivo
     public static double valorPositivo(Scanner scanner, String mensagem) {
         double valor;
         while (true) {
