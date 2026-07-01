@@ -134,7 +134,7 @@ public class FinTrackMain {
     private static void listarTransacoes() {
         System.out.println("\n--- Lista de Transações (Banco de Dados) ---");
         // BUSCA A LISTA DO BANCO DE DADOS EM VEZ DA MEMÓRIA RAM
-        List<Transacao> transacoesBanco = dao.listarTodos();
+        List<Transacao> transacoesBanco = dao.buscarTodos();
         
         if (transacoesBanco.isEmpty()) {
             System.out.println("Nenhuma transação cadastrada no banco.");
@@ -156,7 +156,7 @@ public class FinTrackMain {
         double totalDespesas = 0.0;
 
         // BUSCA AS TRANSAÇÕES DO BANCO PARA CALCULAR O SALDO REAL
-        List<Transacao> transacoesBanco = dao.listarTodos();
+        List<Transacao> transacoesBanco = dao.buscarTodos();
         for (Transacao t : transacoesBanco) {
             if (t instanceof Receita) {
                 totalReceitas += t.getValor();
@@ -170,7 +170,7 @@ public class FinTrackMain {
     private static void removerTransacao() {
         listarTransacoes();
         
-        List<Transacao> transacoesBanco = dao.listarTodos();
+        List<Transacao> transacoesBanco =dao.buscarTodos();
         if (transacoesBanco.isEmpty()) {
             return;
         }
@@ -180,8 +180,7 @@ public class FinTrackMain {
             int id = Integer.parseInt(scanner.nextLine());
             
             // CHAMA O DAO PARA DELETAR PELO ID NO MYSQL
-            dao.deletar(id);
-            
+            dao.remover(id);            
         } catch (NumberFormatException e) {
             System.out.println("Erro: Digite um número de ID válido.");
         }
